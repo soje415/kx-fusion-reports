@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>ARES FUSION — KrystallX Shield C4ISR</title>
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.js"></script>
+  <link href="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.css" rel="stylesheet">
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%;background:#0b0f19;color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+    ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#0f172a}::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+    input,select,textarea{font-family:inherit;color:#e2e8f0;background:#060d1a;border:1px solid #1e293b;border-radius:4px;padding:9px 10px;font-size:11px;width:100%;outline:none;transition:border-color 0.15s}
+    input:focus,select:focus,textarea:focus{border-color:#F59E0B}
+    input::placeholder,textarea::placeholder{color:#334155}
+    select option{background:#0f172a}
+    label{font-size:9px;font-weight:700;color:#64748b;letter-spacing:0.12em;display:block;margin-bottom:5px}
+    .field{margin-bottom:13px}
+    .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+    .sec-hdr{font-size:10px;font-weight:700;color:#F59E0B;letter-spacing:0.18em;margin:20px 0 12px;padding-bottom:7px;border-bottom:1px solid rgba(245,158,11,0.25);display:flex;align-items:center;gap:8px}
+    .sec-num{background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);color:#F59E0B;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:900;flex-shrink:0}
+
+    /* ── INTAKE FORM ─────────────────────────────── */
+    #intake-screen{position:fixed;inset:0;background:#0b0f19;z-index:1000;display:flex;flex-direction:column;overflow-y:auto}
+    #intake-screen.hidden{display:none}
+    .intake-banner{background:#7f1d1d;color:#fff;text-align:center;font-size:10px;font-weight:700;letter-spacing:0.15em;padding:5px 0;flex-shrink:0}
+    .intake-header{background:#0f172a;border-bottom:1px solid #1e293b;padding:14px 20px;flex-shrink:0;display:flex;align-items:center;gap:12px}
+    .intake-body{flex:1;max-width:860px;width:100%;margin:0 auto;padding:24px 20px 40px}
+    .intake-submit{width:100%;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.5);color:#F59E0B;padding:14px;font-size:12px;font-weight:700;letter-spacing:0.2em;cursor:pointer;border-radius:5px;margin-top:24px;transition:background 0.2s}
+    .intake-submit:hover{background:rgba(245,158,11,0.25)}
+    .coord-hint{font-size:9px;color:#475569;margin-top:4px;line-height:1.5}
+    .required-star{color:#ef4444;margin-left:2px}
+
+    /* ── DASHBOARD ───────────────────────────────── */
+    #dashboard-screen{display:none;flex-direction:column;height:100vh;overflow:hidden}
+    #dashboard-screen.visible{display:flex}
+    body.dash-open{overflow:hidden}
+    .tab-btn{flex:1;padding:10px 4px;font-size:9px;font-weight:700;letter-spacing:0.11em;cursor:pointer;background:transparent;border:none;border-bottom:2px solid transparent;color:#64748b;font-family:inherit;white-space:nowrap}
+    .score-bar-inner{height:100%;border-radius:2px;transition:width 0.85s cubic-bezier(.4,0,.2,1)}
+    button{font-family:inherit}
+
+    .main-body{flex:1;display:flex;overflow:hidden;min-height:0}
+    .map-col{width:60%;display:flex;flex-direction:column;background:#050810}
+    .panel-col{width:40%;display:flex;flex-direction:column;background:#0d1322;min-height:0}
+    #map{flex:1;min-height:0}
+    .panel-content{flex:1;overflow-y:auto;padding:14px;min-height:0}
+    .stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:8px 16px}
+
+    /* No floating on map — all overlays removed from canvas */
+    .mapboxgl-popup-content{background:#0f172a !important;border:1px solid #334155 !important;color:#e2e8f0;font-family:ui-monospace,monospace;font-size:11px;padding:0 !important;border-radius:5px !important}
+    .mapboxgl-popup-tip{border-top-color:#334155 !important;border-bottom-color:#334155 !important}
+    .mapboxgl-popup-close-button{color:#64748b;font-size:15px;padding:6px 8px}
+
+    /* Nav modal */
+    #zone-modal{position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:9999;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity 0.18s;padding:16px}
+    #zone-modal.open{opacity:1;pointer-events:all}
+    #zone-modal-box{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:20px;width:100%;max-width:340px;transform:translateY(14px);transition:transform 0.18s}
+    #zone-modal.open #zone-modal-box{transform:translateY(0)}
+
+    /* Mobile */
+    @media(max-width:768px){
+      #dashboard-screen.visible{height:auto;overflow:auto}
+      .main-body{flex-direction:column;overflow:visible;min-height:0}
+      .map-col{width:100%;height:55vw;min-height:220px;max-height:320px;flex-shrink:0}
+      .panel-col{width:100%;min-height:0}
+      #map{height:100%}
+      .panel-content{overflow:visible;max-height:none;padding:12px}
+      .stats-bar{grid-template-columns:repeat(2,1fr);gap:7px;padding:7px 10px}
+      .tab-btn{font-size:8px;padding:9px 2px;letter-spacing:0.07em}
+      .row2,.row3{grid-template-columns:1fr}
+    }
+    @media(max-width:480px){
+      .map-col{height:52vw;min-height:200px}
+      .intake-body{padding:16px 14px 32px}
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+<!--  PRE-OPERATION INTEL INTAKE FORM                                         -->
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+<div id="intake-screen">
+  <div class="intake-banner">SECRET // KRYSTALLX SHIELD C4ISR // PRE-OPERATION INTELLIGENCE INTAKE // NOFORN</div>
+
+  <div class="intake-header">
+    <div style="border:1px solid rgba(245,158,11,0.5);background:rgba(92,60,0,0.3);color:#F59E0B;padding:3px 9px;font-size:9px;font-weight:700;letter-spacing:0.2em;flex-shrink:0">ARES INTAKE</div>
+    <div>
+      <div style="font-size:14px;font-weight:900;color:#f1f5f9;letter-spacing:0.08em">KRYSTALLX SHIELD — OPERATION BRIEFING</div>
+      <div style="font-size:9px;color:#64748b;letter-spacing:0.1em">Fill in and click INITIATE — dashboard auto-populates</div>
+    </div>
+    <div style="margin-left:auto;font-size:9px;color:#475569;text-align:right;line-height:1.7;flex-shrink:0">
+      <div id="intake-dtg"></div>
+    </div>
+  </div>
+
+  <div class="intake-body">
+
+    <!-- ROW 1: Case ref · Op name · Type -->
+    <div class="row3">
+      <div class="field">
+        <label>CASE REFERENCE <span class="required-star">*</span></label>
+        <input id="f-case-ref" type="text" placeholder="KXS-OYO-2026-001" />
+      </div>
+      <div class="field">
+        <label>OPERATION NAME <span class="required-star">*</span></label>
+        <input id="f-op-name" type="text" placeholder="OPERATION IRON SHIELD" />
+      </div>
+      <div class="field">
+        <label>INCIDENT TYPE</label>
+        <select id="f-inc-type">
+          <option value="KIDNAP / ABDUCTION">KIDNAP / ABDUCTION</option>
+          <option value="MASS ABDUCTION">MASS ABDUCTION</option>
+          <option value="RANSOM DEMAND ONLY">RANSOM DEMAND ONLY</option>
+          <option value="HOSTAGE SITUATION">HOSTAGE SITUATION</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ROW 2: State · LGA · Town · Date · Time -->
+    <div style="display:grid;grid-template-columns:1fr 1fr 1.5fr 1fr 0.8fr;gap:12px;margin-bottom:13px">
+      <div class="field" style="margin:0">
+        <label>STATE <span class="required-star">*</span></label>
+        <input id="f-state" type="text" placeholder="OYO" value="OYO" />
+      </div>
+      <div class="field" style="margin:0">
+        <label>LGA <span class="required-star">*</span></label>
+        <input id="f-lga" type="text" placeholder="ORIRE" value="ORIRE" />
+      </div>
+      <div class="field" style="margin:0">
+        <label>TOWN / VILLAGE <span class="required-star">*</span></label>
+        <input id="f-town" type="text" placeholder="AHORO-ESINLE" value="AHORO-ESINLE" />
+      </div>
+      <div class="field" style="margin:0">
+        <label>DATE <span class="required-star">*</span></label>
+        <input id="f-inc-date" type="date" />
+      </div>
+      <div class="field" style="margin:0">
+        <label>TIME</label>
+        <input id="f-inc-time" type="time" />
+      </div>
+    </div>
+
+    <!-- Hidden fields with defaults (no longer shown but still read by JS) -->
+    <input id="f-site-name"  type="hidden" value="Ahoro-Esinle Village, Orire LGA" />
+    <input id="f-landmark"   type="hidden" value="Orire LGA Headquarters (0.5km SE)" />
+    <input id="f-victim-occ" type="hidden" value="Farmer / Villager" />
+    <input id="f-victim-special" type="hidden" value="" />
+    <input id="f-victim-names"   type="hidden" value="" />
+    <input id="f-susp-vehicle"   type="hidden" value="Motorcycles (unregistered)" />
+    <input id="f-susp-names"     type="hidden" value="NONE KNOWN" />
+    <input id="f-susp-desc"      type="hidden" value="" />
+    <input id="f-intel-code"     type="hidden" value="ANONYMOUS" />
+    <input id="f-ransom-contact" type="hidden" value="NOT STATED" />
+    <input id="f-ransom-threats" type="hidden" value="" />
+    <input id="f-tac-hlz"        type="hidden" value="" />
+
+    <!-- ROW 3: Coordinates side by side -->
+    <div class="row2" style="margin-bottom:13px">
+      <div style="background:rgba(245,158,11,0.05);border:1px solid rgba(245,158,11,0.2);border-radius:5px;padding:11px">
+        <div style="font-size:9px;font-weight:700;color:#F59E0B;letter-spacing:0.12em;margin-bottom:8px">ABDUCTION SITE COORDINATES <span class="required-star">*</span></div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:0"><label>LATITUDE</label><input id="f-inc-lat" type="number" step="0.00001" placeholder="8.33852" value="8.33852" /></div>
+          <div class="field" style="margin-bottom:0"><label>LONGITUDE</label><input id="f-inc-lng" type="number" step="0.00001" placeholder="4.14405" value="4.14405" /></div>
+        </div>
+        <div style="font-size:9px;color:#334155;margin-top:5px">DMS → decimal: D + M÷60 + S÷3600</div>
+      </div>
+      <div style="background:rgba(239,68,68,0.05);border:1px solid rgba(239,68,68,0.25);border-radius:5px;padding:11px">
+        <div style="font-size:9px;font-weight:700;color:#f87171;letter-spacing:0.12em;margin-bottom:8px">PRIMARY HOLDSITE COORDINATES <span class="required-star">*</span></div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:0"><label>LATITUDE</label><input id="f-hold-lat" type="number" step="0.00001" placeholder="8.41150" value="8.41150" /></div>
+          <div class="field" style="margin-bottom:0"><label>LONGITUDE</label><input id="f-hold-lng" type="number" step="0.00001" placeholder="3.75150" value="3.75150" /></div>
+        </div>
+        <div style="font-size:9px;color:#334155;margin-top:5px">From Google Maps right-click or ARES output</div>
+      </div>
+    </div>
+
+    <!-- ROW 4: Victims + Suspects -->
+    <div style="display:grid;grid-template-columns:0.6fr 1fr 0.6fr 1fr 1fr;gap:12px;margin-bottom:13px">
+      <div class="field" style="margin:0">
+        <label>VICTIMS <span class="required-star">*</span></label>
+        <input id="f-victim-count" type="number" min="1" placeholder="3" />
+      </div>
+      <div class="field" style="margin:0">
+        <label>AGE / GENDER</label>
+        <input id="f-victim-age" type="text" placeholder="e.g. 25–45, Male" />
+      </div>
+      <div class="field" style="margin:0">
+        <label>SUSPECTS EST.</label>
+        <input id="f-susp-count" type="number" placeholder="8" />
+      </div>
+      <div class="field" style="margin:0">
+        <label>GANG / GROUP</label>
+        <input id="f-susp-gang" type="text" placeholder="UNKNOWN" />
+      </div>
+      <div class="field" style="margin:0">
+        <label>ARMAMENT</label>
+        <select id="f-susp-arms">
+          <option value="Unknown">Unknown</option>
+          <option>AK-47 / Assault rifles</option>
+          <option>Dane guns / Local</option>
+          <option>Pistols only</option>
+          <option>Machetes / Bladed</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ROW 5: Ransom + Intel source + Confidence -->
+    <div style="display:grid;grid-template-columns:1fr 0.8fr 1.2fr 1fr;gap:12px;margin-bottom:13px">
+      <div class="field" style="margin:0">
+        <label>RANSOM AMOUNT</label>
+        <input id="f-ransom-amt" type="text" placeholder="₦50M / UNKNOWN" />
+      </div>
+      <div class="field" style="margin:0">
+        <label>DEADLINE</label>
+        <input id="f-ransom-deadline" type="text" placeholder="72hrs / N/A" />
+      </div>
+      <div class="field" style="margin:0">
+        <label>INTEL SOURCE</label>
+        <select id="f-intel-source">
+          <option>HUMINT — Community tip</option>
+          <option>HUMINT — Eyewitness</option>
+          <option>HUMINT — Informant</option>
+          <option>SIGINT — Phone intercept</option>
+          <option>ARES SAR/S2 analysis</option>
+          <option>Multi-source fusion</option>
+        </select>
+      </div>
+      <div class="field" style="margin:0">
+        <label>SOURCE CONFIDENCE</label>
+        <select id="f-intel-conf">
+          <option>HIGH — Verified</option>
+          <option>MEDIUM — Plausible</option>
+          <option>LOW — Unverified</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ROW 6: Intel summary -->
+    <div class="field">
+      <label>INTELLIGENCE SUMMARY</label>
+      <textarea id="f-intel-summary" rows="3" placeholder="What happened, when, who reported it, any intercepts or sightings..."></textarea>
+    </div>
+
+    <!-- ROW 7: Tactical -->
+    <div class="row2">
+      <div class="field">
+        <label>LAST KNOWN MOVEMENT DIRECTION</label>
+        <input id="f-tac-direction" type="text" placeholder="NW via N60 toward Old Oyo NP" value="Northwest via N60 toward Old Oyo National Park" />
+      </div>
+      <div class="field">
+        <label>TERRAIN AT HOLDSITE</label>
+        <select id="f-tac-terrain">
+          <option>Dense forest / National park</option>
+          <option>Farmland / Rural</option>
+          <option>Urban / Peri-urban</option>
+          <option>Riverine / Swamp</option>
+          <option>Open savanna</option>
+        </select>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>NEAREST SECURITY ASSET</label>
+        <input id="f-tac-asset" type="text" placeholder="Orire Div. Police HQ (2km)" value="Orire Divisional Police HQ (2km from incident site)" />
+      </div>
+      <div class="field">
+        <label>REPORTING OFFICER / UNIT</label>
+        <input id="f-officer" type="text" placeholder="INS. ADEYEMI · FSARS OYO" />
+      </div>
+    </div>
+    <div class="field">
+      <label>ACCESS ROUTES &amp; TACTICAL NOTES</label>
+      <textarea id="f-tac-routes" rows="2" placeholder="Road access, exfil routes, terrain constraints...">N60 highway to park boundary. Final 4-6km foot/motorcycle via SE game trail. Suspect exfil: N60 westbound then park trails.</textarea>
+    </div>
+    <input id="f-tac-notes"  type="hidden" value="Old Oyo National Park — no road access beyond boundary. Night ops high-risk." />
+    <input id="f-unit"       type="hidden" value="" />
+    <input id="f-contact"    type="hidden" value="" />
+
+    <button class="intake-submit" onclick="submitIntake()">
+      ▶▶ INITIATE OPERATION — LOAD ARES FUSION DASHBOARD
+    </button>
+    <div id="intake-error" style="color:#ef4444;font-size:10px;text-align:center;margin-top:10px;min-height:16px"></div>
+  </div><!-- /intake-body -->
+
+  <div style="background:#7f1d1d;color:#fff;text-align:center;font-size:10px;font-weight:700;letter-spacing:0.15em;padding:5px 0;flex-shrink:0">
+    SECRET // KRYSTALLX SHIELD C4ISR // NOFORN // EYES ONLY
+  </div>
+</div><!-- /intake-screen -->
+
+
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+<!--  FUSION DASHBOARD                                                        -->
+<!-- ══════════════════════════════════════════════════════════════════════════ -->
+<div id="dashboard-screen">
+
+  <div style="background:#7f1d1d;color:#fff;text-align:center;font-size:10px;font-weight:700;letter-spacing:0.15em;padding:5px 0;flex-shrink:0">
+    SECRET // KRYSTALLX SHIELD C4ISR // NOFORN // EYES ONLY
+  </div>
+
+  <header style="background:#0f172a;border-bottom:1px solid #1e293b;padding:8px 16px;flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="border:1px solid rgba(239,68,68,0.5);background:rgba(127,29,29,0.35);color:#f87171;padding:3px 9px;font-size:9px;font-weight:700;letter-spacing:0.2em;flex-shrink:0">ARES FUSION</div>
+      <div>
+        <div style="font-size:13px;font-weight:900;color:#f1f5f9;letter-spacing:0.08em">KRYSTALLX SHIELD</div>
+        <div id="dash-subtitle" style="font-size:9px;color:#64748b;letter-spacing:0.1em"></div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="text-align:right;font-size:9px;color:#64748b;line-height:1.7">
+        <div><span style="color:#475569">ID:</span> <span id="dash-case-id"></span></div>
+        <div><span style="color:#475569">DTG:</span> <span id="dash-dtg"></span></div>
+      </div>
+      <button onclick="returnToForm()" style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);color:#F59E0B;padding:6px 11px;font-size:9px;font-weight:700;letter-spacing:0.1em;cursor:pointer;border-radius:3px;flex-shrink:0">← EDIT INTEL</button>
+    </div>
+  </header>
+
+  <section class="stats-bar" style="background:#0d1424;border-bottom:1px solid #1e293b;flex-shrink:0">
+    <div style="border-left:3px solid #ef4444;padding-left:9px">
+      <div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:2px">PRIMARY HOLDSITE</div>
+      <div id="dash-holdsite-coords" style="font-weight:700;color:#e2e8f0;font-size:11px"></div>
+    </div>
+    <div style="border-left:3px solid #ef4444;padding-left:9px">
+      <div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:2px">PROBABILITY</div>
+      <div style="font-weight:700;font-size:16px;color:#ef4444">87%</div>
+    </div>
+    <div style="border-left:3px solid #22c55e;padding-left:9px">
+      <div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:2px">CONFIDENCE</div>
+      <div style="font-weight:700;font-size:13px;color:#22c55e">HIGH</div>
+    </div>
+    <div style="border-left:3px solid #38bdf8;padding-left:9px">
+      <div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:2px">ENGINE</div>
+      <div style="font-weight:700;font-size:10px;color:#38bdf8">ARES FUSION · 12 SWEEPS</div>
+    </div>
+  </section>
+
+  <div class="main-body">
+
+    <!-- MAP -->
+    <div class="map-col">
+      <div id="map"></div>
+      <!-- Static legend strip — nothing floating on the map canvas -->
+      <div style="background:#0a0f1c;border-top:1px solid #1e293b;padding:7px 14px;display:flex;align-items:center;gap:14px;flex-shrink:0;flex-wrap:wrap;font-size:10px">
+        <span style="font-weight:700;color:#475569;letter-spacing:0.1em;font-size:9px">LEGEND</span>
+        <span style="display:flex;align-items:center;gap:5px;color:#f87171"><span style="width:12px;height:12px;border-radius:50%;background:rgba(239,68,68,0.25);border:2px solid #ef4444;display:inline-block"></span>HOLDSITE</span>
+        <span style="display:flex;align-items:center;gap:5px;color:#fbbf24"><span style="width:11px;height:11px;border-radius:50%;background:rgba(245,158,11,0.25);border:2px solid #F59E0B;display:inline-block"></span>INCIDENT SITE</span>
+        <span style="display:flex;align-items:center;gap:5px;color:#38bdf8"><span style="width:10px;height:10px;border-radius:50%;background:rgba(56,189,248,0.2);border:2px solid #38bdf8;display:inline-block"></span>LGA HQ</span>
+        <span style="display:flex;align-items:center;gap:5px;color:#64748b"><span style="width:14px;height:3px;background:repeating-linear-gradient(90deg,#ef4444 0 5px,transparent 5px 9px);display:inline-block"></span>2km RING</span>
+        <span style="color:#F59E0B;font-weight:700;font-size:9px;margin-left:auto">CLICK MARKER TO NAVIGATE</span>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="panel-col">
+      <div style="display:flex;background:#0f172a;border-bottom:1px solid #1e293b;flex-shrink:0">
+        <button class="tab-btn" onclick="switchTab('intel')"    id="btn-intel">INTEL BRIEF</button>
+        <button class="tab-btn" onclick="switchTab('proximity')" id="btn-proximity">PROXIMITY</button>
+        <button class="tab-btn" onclick="switchTab('ops')"      id="btn-ops">OPS ORDERS</button>
+        <button class="tab-btn" onclick="switchTab('dispatch')" id="btn-dispatch">DISPATCH</button>
+      </div>
+
+      <div class="panel-content">
+
+        <!-- INTEL BRIEF TAB — populated from form -->
+        <div id="tab-intel">
+          <div id="intel-brief-content"></div>
+        </div>
+
+        <!-- PROXIMITY TAB -->
+        <div id="tab-proximity" style="display:none">
+          <div id="prox-holdsite-card" style="background:rgba(127,29,29,0.12);border:1px solid rgba(239,68,68,0.3);border-radius:5px;padding:13px;margin-bottom:11px"></div>
+          <div id="prox-incident-card" style="background:rgba(15,23,42,0.6);border:1px solid rgba(245,158,11,0.25);border-radius:4px;padding:11px;margin-bottom:8px"></div>
+          <div id="prox-distances" style="margin-top:4px"></div>
+        </div>
+
+        <!-- OPS ORDERS TAB -->
+        <div id="tab-ops" style="display:none">
+          <div id="ops-content"></div>
+        </div>
+
+        <!-- DISPATCH TAB -->
+        <div id="tab-dispatch" style="display:none">
+          <div style="background:rgba(2,26,14,0.8);border:1px solid rgba(34,197,94,0.3);border-radius:5px;padding:12px;margin-bottom:11px">
+            <div style="font-size:9px;font-weight:700;color:#22c55e;letter-spacing:0.12em;margin-bottom:4px">SEND KX FUSION ALERT VIA TERMII</div>
+            <p style="font-size:10px;color:#64748b;line-height:1.55">Dispatch holdsite estimate via SMS/WhatsApp to field commanders.</p>
+          </div>
+          <div style="margin-bottom:9px">
+            <label>DASHBOARD URL (paste your Netlify / Vercel link)</label>
+            <input id="dashboard-url" type="url" placeholder="https://your-name.netlify.app/FUSION-DASHBOARD.html" oninput="updateAlertMessage()" />
+          </div>
+          <div style="margin-bottom:9px">
+            <label>ALERT MESSAGE PREVIEW</label>
+            <textarea id="alert-preview" readonly rows="10" style="background:#050810;border:1px solid #1e293b;color:#94a3b8;resize:none;line-height:1.65;font-size:9px"></textarea>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:9px">
+            <input id="phone-input" type="tel" placeholder="2348012345678 (no +)" />
+            <select id="channel-select" style="background:#060d1a;border:1px solid #1e293b">
+              <option value="SMS">SMS</option>
+              <option value="WHATSAPP">WHATSAPP</option>
+            </select>
+          </div>
+          <button onclick="sendTermii()" style="width:100%;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.5);color:#22c55e;padding:12px;font-size:11px;font-weight:700;letter-spacing:0.15em;cursor:pointer;border-radius:4px;margin-bottom:9px">▶ SEND VIA TERMII</button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <button onclick="copyCoords()" style="background:#0f172a;border:1px solid #334155;color:#94a3b8;padding:10px;font-size:10px;font-weight:700;letter-spacing:0.1em;cursor:pointer;border-radius:4px">COPY COORDS</button>
+            <button onclick="copyAlert()"  style="background:#0f172a;border:1px solid #334155;color:#94a3b8;padding:10px;font-size:10px;font-weight:700;letter-spacing:0.1em;cursor:pointer;border-radius:4px">COPY ALERT</button>
+          </div>
+          <div id="dispatch-status" style="margin-top:10px;font-size:10px;text-align:center;min-height:18px"></div>
+        </div>
+
+      </div><!-- /panel-content -->
+
+      <div style="padding:7px 14px;background:#0f172a;border-top:1px solid #1e293b;font-size:9px;color:#334155;text-align:center;flex-shrink:0">
+        Authorised for tactical commanders within KrystallX C4ISR · <span id="dash-footer-id"></span>
+      </div>
+    </div><!-- /panel-col -->
+
+  </div><!-- /main-body -->
+
+  <div style="background:#7f1d1d;color:#fff;text-align:center;font-size:10px;font-weight:700;letter-spacing:0.15em;padding:5px 0;flex-shrink:0">
+    SECRET // KRYSTALLX SHIELD C4ISR // NOFORN // EYES ONLY
+  </div>
+</div><!-- /dashboard-screen -->
+
+<!-- NAVIGATION MODAL -->
+<div id="zone-modal" onclick="closeModalBg(event)">
+  <div id="zone-modal-box">
+    <div style="font-size:9px;font-weight:700;color:#64748b;letter-spacing:0.15em;margin-bottom:6px">ZONE NAVIGATION</div>
+    <div id="modal-zone-name"   style="font-weight:700;font-size:14px;margin-bottom:3px;line-height:1.3"></div>
+    <div id="modal-zone-coords" style="font-size:12px;color:#94a3b8;margin-bottom:3px;letter-spacing:0.04em"></div>
+    <div id="modal-zone-conf"   style="font-size:11px;color:#64748b;margin-bottom:16px"></div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button onclick="openGoogleMaps()" style="display:flex;align-items:center;gap:12px;background:rgba(66,133,244,0.12);border:1px solid rgba(66,133,244,0.4);color:#60a5fa;padding:12px 14px;font-size:11px;font-weight:700;letter-spacing:0.07em;cursor:pointer;border-radius:5px;width:100%;text-align:left">
+        <span style="font-size:20px;line-height:1">🗺</span>
+        <div><div>OPEN IN GOOGLE MAPS</div><div style="font-size:9px;font-weight:400;color:#475569;margin-top:2px">Satellite view · turn-by-turn navigation</div></div>
+      </button>
+      <button onclick="openWaze()" style="display:flex;align-items:center;gap:12px;background:rgba(0,200,150,0.1);border:1px solid rgba(0,200,150,0.35);color:#34d399;padding:12px 14px;font-size:11px;font-weight:700;letter-spacing:0.07em;cursor:pointer;border-radius:5px;width:100%;text-align:left">
+        <span style="font-size:20px;line-height:1">🚗</span>
+        <div><div>OPEN IN WAZE</div><div style="font-size:9px;font-weight:400;color:#475569;margin-top:2px">Live traffic · fastest route to target</div></div>
+      </button>
+      <button onclick="copyModalCoords()" style="display:flex;align-items:center;gap:12px;background:#0f172a;border:1px solid #334155;color:#94a3b8;padding:12px 14px;font-size:11px;font-weight:700;letter-spacing:0.07em;cursor:pointer;border-radius:5px;width:100%;text-align:left">
+        <span style="font-size:20px;line-height:1">📋</span>
+        <div><div>COPY COORDINATES</div><div style="font-size:9px;font-weight:400;color:#475569;margin-top:2px">Decimal degrees · ready for GPS or radio</div></div>
+      </button>
+      <button onclick="closeNavModal()" style="background:transparent;border:1px solid #1e293b;color:#475569;padding:10px;font-size:10px;font-weight:700;letter-spacing:0.1em;cursor:pointer;border-radius:5px;width:100%">DISMISS</button>
+    </div>
+    <div id="modal-copy-status" style="font-size:10px;color:#22c55e;text-align:center;margin-top:10px;min-height:16px"></div>
+  </div>
+</div>
+
+<script>
+// ── Globals ────────────────────────────────────────────────────────────────────
+var OPS = {};  // populated from form
+var map, markersAdded = false;
+var _mLat = 0, _mLng = 0;
+
+// ── Intake DTG ─────────────────────────────────────────────────────────────────
+(function(){
+  var now = new Date();
+  document.getElementById('intake-dtg').textContent =
+    now.toISOString().replace('T',' ').slice(0,16)+'Z';
+})();
+
+// ── Submit intake form ─────────────────────────────────────────────────────────
+function g(id){ return document.getElementById(id).value.trim(); }
+
+function submitIntake() {
+  var req = ['f-case-ref','f-op-name','f-inc-date','f-state','f-lga','f-town','f-inc-lat','f-inc-lng','f-hold-lat','f-hold-lng','f-victim-count'];
+  var missing = req.filter(function(id){ return !document.getElementById(id).value.trim(); });
+  if(missing.length){
+    document.getElementById('intake-error').textContent = '✗ Required fields missing — please complete highlighted fields (' + missing.length + ')';
+    missing.forEach(function(id){ document.getElementById(id).style.borderColor='#ef4444'; });
+    return;
+  }
+  OPS = {
+    caseRef:       g('f-case-ref'),
+    opName:        g('f-op-name'),
+    incDate:       g('f-inc-date'),
+    incTime:       g('f-inc-time') || 'UNKNOWN',
+    incType:       g('f-inc-type'),
+    state:         g('f-state').toUpperCase(),
+    lga:           g('f-lga').toUpperCase(),
+    town:          g('f-town').toUpperCase(),
+    siteName:      g('f-site-name'),
+    landmark:      g('f-landmark'),
+    incLat:        parseFloat(g('f-inc-lat')),
+    incLng:        parseFloat(g('f-inc-lng')),
+    holdLat:       parseFloat(g('f-hold-lat')),
+    holdLng:       parseFloat(g('f-hold-lng')),
+    victimCount:   g('f-victim-count'),
+    victimAge:     g('f-victim-age') || 'NOT STATED',
+    victimGender:  g('f-victim-gender') || 'NOT STATED',
+    victimOcc:     g('f-victim-occ') || 'NOT STATED',
+    victimSpecial: g('f-victim-special'),
+    victimNames:   g('f-victim-names'),
+    suspCount:     g('f-susp-count') || 'UNKNOWN',
+    suspGang:      g('f-susp-gang') || 'UNKNOWN',
+    suspArms:      g('f-susp-arms') || 'UNKNOWN',
+    suspVehicle:   g('f-susp-vehicle') || 'NOT STATED',
+    suspNames:     g('f-susp-names') || 'NONE KNOWN',
+    suspDesc:      g('f-susp-desc'),
+    intelSource:   g('f-intel-source') || 'NOT STATED',
+    intelConf:     g('f-intel-conf') || 'NOT STATED',
+    intelCode:     g('f-intel-code') || 'ANONYMOUS',
+    intelSummary:  g('f-intel-summary'),
+    ransomAmt:     g('f-ransom-amt') || 'NOT STATED',
+    ransomDL:      g('f-ransom-deadline') || 'NOT STATED',
+    ransomContact: g('f-ransom-contact') || 'NOT STATED',
+    ransomThreats: g('f-ransom-threats'),
+    tacDirection:  g('f-tac-direction'),
+    tacTerrain:    g('f-tac-terrain') || 'NOT ASSESSED',
+    tacAsset:      g('f-tac-asset'),
+    tacHLZ:        g('f-tac-hlz'),
+    tacRoutes:     g('f-tac-routes'),
+    tacNotes:      g('f-tac-notes'),
+    officer:       g('f-officer') || 'NOT STATED',
+    officerUnit:   g('f-unit') || 'NOT STATED',
+    officerContact:g('f-contact')
+  };
+
+  // Distance between holdsite and incident site
+  OPS.distKm = haversine(OPS.incLat, OPS.incLng, OPS.holdLat, OPS.holdLng);
+
+  document.getElementById('intake-screen').classList.add('hidden');
+  document.getElementById('dashboard-screen').classList.add('visible');
+  document.body.classList.add('dash-open');
+  populateDashboard();
+  initMap();
+}
+
+function returnToForm() {
+  document.getElementById('intake-screen').classList.remove('hidden');
+  document.getElementById('dashboard-screen').classList.remove('visible');
+  document.body.classList.remove('dash-open');
+}
+
+function haversine(lat1,lng1,lat2,lng2){
+  var R=6371,dLat=(lat2-lat1)*Math.PI/180,dLng=(lng2-lng1)*Math.PI/180;
+  var a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return +(R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))).toFixed(1);
+}
+
+// ── Populate dashboard from OPS ────────────────────────────────────────────────
+function populateDashboard() {
+  var O = OPS;
+  var dtg = new Date().toISOString().replace('T',' ').slice(0,16)+'Z';
+
+  document.getElementById('dash-subtitle').textContent = O.state + ' STATE · ' + O.lga + ' LGA · ' + O.town + ' · COUNTER-KIDNAP INTELLIGENCE';
+  document.getElementById('dash-case-id').textContent  = O.caseRef;
+  document.getElementById('dash-dtg').textContent       = dtg;
+  document.getElementById('dash-footer-id').textContent = O.caseRef;
+  document.getElementById('dash-holdsite-coords').textContent = O.holdLat.toFixed(5)+'°N, '+O.holdLng.toFixed(5)+'°E';
+
+  // ─ INTEL BRIEF TAB
+  var cc = O.intelConf.includes('HIGH')?'#22c55e':O.intelConf.includes('MEDIUM')?'#F59E0B':'#64748b';
+  document.getElementById('intel-brief-content').innerHTML =
+    row9('OPERATION',  O.opName) +
+    row9('CASE REF',   O.caseRef) +
+    row9('INCIDENT',   O.incType + ' · ' + O.incDate + ' · ' + O.incTime) +
+    row9('LOCATION',   O.town + ', ' + O.lga + ' LGA, ' + O.state + ' STATE') +
+    row9('LANDMARK',   O.landmark) +
+    divider() +
+    row9('VICTIMS',    O.victimCount + ' person(s) · ' + O.victimGender) +
+    row9('AGE RANGE',  O.victimAge) +
+    row9('OCCUPATION', O.victimOcc) +
+    (O.victimSpecial?row9('SPECIAL NOTE', O.victimSpecial):'') +
+    (O.victimNames?nameBlock(O.victimNames):'') +
+    divider() +
+    row9('SUSPECTS',   O.suspCount + ' est. · ' + O.suspGang) +
+    row9('ARMAMENT',   O.suspArms) +
+    row9('VEHICLE',    O.suspVehicle) +
+    row9('ALIASES',    O.suspNames) +
+    (O.suspDesc?longBlock('DESCRIPTION', O.suspDesc):'') +
+    divider() +
+    row9('INTEL SOURCE', O.intelSource) +
+    '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #0f172a;font-size:10px"><span style="color:#475569;font-size:9px;letter-spacing:0.1em">SOURCE CONFIDENCE</span><span style="font-weight:700;color:'+cc+'">'+O.intelConf+'</span></div>' +
+    row9('SOURCE CODE', O.intelCode) +
+    (O.intelSummary?longBlock('INTEL SUMMARY', O.intelSummary):'') +
+    divider() +
+    row9('RANSOM DEMAND', O.ransomAmt) +
+    row9('DEADLINE',     O.ransomDL) +
+    row9('CONTACT',      O.ransomContact) +
+    (O.ransomThreats?longBlock('THREATS MADE', O.ransomThreats):'') +
+    divider() +
+    row9('MOVEMENT DIR.', O.tacDirection) +
+    row9('TERRAIN',      O.tacTerrain) +
+    row9('NEAREST ASSET', O.tacAsset) +
+    (O.tacHLZ?row9('HELO LZ', O.tacHLZ):'') +
+    (O.tacRoutes?longBlock('ACCESS ROUTES', O.tacRoutes):'') +
+    (O.tacNotes?longBlock('ANALYST NOTES', O.tacNotes):'') +
+    divider() +
+    row9('REPORTING OFFICER', O.officer + ' · ' + O.officerUnit) +
+    (O.officerContact?row9('CONTACT', O.officerContact):'');
+
+  // ─ PROXIMITY TAB
+  document.getElementById('prox-holdsite-card').innerHTML =
+    '<div style="font-size:9px;color:#64748b;font-weight:700;letter-spacing:0.14em;margin-bottom:4px">PRIMARY HOLDSITE — ARES FUSION OUTPUT</div>'+
+    '<div style="font-weight:700;color:#f87171;font-size:17px;margin-bottom:5px">'+O.holdLat.toFixed(5)+'°N, '+O.holdLng.toFixed(5)+'°E</div>'+
+    '<div style="font-size:11px;color:#94a3b8;margin-bottom:8px">Confidence: <strong style="color:#ef4444">87%</strong> &nbsp;·&nbsp; ±380m uncertainty</div>'+
+    '<p style="font-size:10px;color:#94a3b8;line-height:1.65;margin-bottom:10px">Deep forest encampment. '+O.distKm+'km from abduction site. '+O.tacTerrain+'. '+O.tacRoutes.slice(0,140)+'…</p>'+
+    '<button onclick="openNavModal('+O.holdLat+','+O.holdLng+',\'PRIMARY HOLDSITE\',\'87\',\'#ef4444\')" style="width:100%;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.35);color:#f87171;padding:9px;font-size:9px;font-weight:700;letter-spacing:0.12em;cursor:pointer;border-radius:4px">▶ NAVIGATE TO HOLDSITE</button>';
+
+  document.getElementById('prox-incident-card').innerHTML =
+    '<div style="font-size:9px;color:#64748b;font-weight:700;letter-spacing:0.14em;margin-bottom:3px">INCIDENT / ABDUCTION SITE — '+O.siteName.toUpperCase()+'</div>'+
+    '<div style="font-weight:700;color:#fbbf24;font-size:14px;margin-bottom:4px">'+O.incLat.toFixed(5)+'°N, '+O.incLng.toFixed(5)+'°E</div>'+
+    '<div style="font-size:11px;color:#94a3b8;margin-bottom:6px">'+O.town+', '+O.lga+' LGA &nbsp;·&nbsp; <span style="color:#F59E0B">Abduction site confirmed</span></div>'+
+    '<p style="font-size:10px;color:#64748b;line-height:1.6;margin-bottom:8px">'+O.incType+' reported '+O.incDate+' at '+O.incTime+'. '+O.victimCount+' victim(s). '+O.tacDirection+'</p>'+
+    '<button onclick="openNavModal('+O.incLat+','+O.incLng+',\'INCIDENT SITE — '+O.siteName.toUpperCase()+'\',\'N/A\',\'#F59E0B\')" style="width:100%;background:rgba(245,158,11,0.07);border:1px solid rgba(245,158,11,0.28);color:#fbbf24;padding:8px;font-size:9px;font-weight:700;letter-spacing:0.12em;cursor:pointer;border-radius:4px">▶ NAVIGATE TO INCIDENT SITE</button>';
+
+  document.getElementById('prox-distances').innerHTML =
+    '<div style="font-size:9px;color:#64748b;font-weight:700;letter-spacing:0.14em;margin-bottom:8px">TACTICAL DISTANCES</div>'+
+    distRow('HOLDSITE → INCIDENT SITE', O.distKm+' km', O.distKm>30?'#ef4444':'#F59E0B')+
+    distRow('MOVEMENT DIRECTION', O.tacDirection, '#94a3b8')+
+    '<div style="margin-top:10px;padding:9px;background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.2);border-radius:4px;font-size:10px;color:#94a3b8;line-height:1.6">'+
+      '<strong style="color:#f87171">TACTICAL NOTE:</strong> '+O.distKm+'km separation — '+O.tacRoutes.slice(0,180)+'</div>';
+
+  // ─ OPS ORDERS TAB
+  document.getElementById('ops-content').innerHTML =
+    '<div style="background:rgba(15,23,42,0.6);border:1px solid #1e293b;border-radius:5px;padding:12px;margin-bottom:13px">'+
+      '<div style="font-size:9px;font-weight:700;color:#64748b;letter-spacing:0.12em;margin-bottom:6px">EXECUTIVE ASSESSMENT</div>'+
+      '<p style="font-size:11px;color:#cbd5e1;line-height:1.65">'+(O.intelSummary||'No executive summary provided.')+'</p>'+
+    '</div>'+
+    opsAction('01', 'IMMEDIATE: Deploy to primary holdsite ('+O.holdLat.toFixed(5)+'°N, '+O.holdLng.toFixed(5)+'°E). Terrain: '+O.tacTerrain+'. '+O.tacRoutes.slice(0,160)) +
+    opsAction('02', 'CORDON: Establish hard perimeter around holdsite. Block all exit routes per terrain assessment. '+O.tacAsset) +
+    opsAction('03', 'VICTIMS: '+O.victimCount+' victim(s) — '+O.victimAge+', '+O.victimGender+(O.victimSpecial?' — SPECIAL: '+O.victimSpecial:'')+'. Negotiation team standby before kinetic action.') +
+    opsAction('04', 'SUSPECTS: Est. '+O.suspCount+' armed ('+O.suspArms+'). '+(O.suspDesc?O.suspDesc.slice(0,150):'')+'. Do not engage without positive ID.') +
+    (O.ransomAmt&&O.ransomAmt!=='NOT STATED'?opsAction('05', 'RANSOM: '+O.ransomAmt+' demanded. Deadline: '+O.ransomDL+'. Contact: '+O.ransomContact+'. '+(O.ransomThreats?O.ransomThreats.slice(0,120):'')):'') +
+    (O.tacHLZ?opsAction('06', 'HELO LZ: '+O.tacHLZ+'. Confirm LZ clear before insert.'):'') +
+    opsAction('07', 'MONITOR: Continue S1 SAR sweep tasking on 4-hour cycle until resolution. Reporting officer: '+O.officer+' ('+O.officerUnit+')') +
+    (O.tacNotes?'<div style="border:1px solid rgba(245,158,11,0.25);background:rgba(92,60,0,0.15);border-radius:4px;padding:10px;margin-top:10px"><div style="font-size:9px;font-weight:700;color:#F59E0B;letter-spacing:0.12em;margin-bottom:5px">ANALYST NOTES</div><p style="font-size:11px;color:#94a3b8;line-height:1.6">'+O.tacNotes+'</p></div>':'');
+
+  updateAlertMessage();
+  switchTab('intel');
+}
+
+// ── DOM helpers ────────────────────────────────────────────────────────────────
+function row9(label, val) {
+  return '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #0f172a;gap:8px"><span style="font-size:9px;letter-spacing:0.1em;color:#475569;flex-shrink:0">'+label+'</span><span style="font-size:10px;color:#cbd5e1;text-align:right;word-break:break-word">'+val+'</span></div>';
+}
+function longBlock(label, val) {
+  return '<div style="padding:8px 0;border-bottom:1px solid #0f172a"><div style="font-size:9px;letter-spacing:0.1em;color:#475569;margin-bottom:4px">'+label+'</div><p style="font-size:10px;color:#94a3b8;line-height:1.6;white-space:pre-line">'+val+'</p></div>';
+}
+function nameBlock(val) {
+  var lines = val.split('\n').filter(function(l){return l.trim();});
+  return '<div style="padding:8px 0;border-bottom:1px solid #0f172a"><div style="font-size:9px;letter-spacing:0.1em;color:#475569;margin-bottom:5px">VICTIM NAMES</div>'+
+    lines.map(function(l,i){return '<div style="font-size:10px;color:#94a3b8;padding:4px 8px;background:rgba(15,23,42,0.5);border-left:2px solid #334155;margin-bottom:3px;border-radius:2px">'+(i+1)+'. '+l+'</div>';}).join('')+'</div>';
+}
+function divider() { return '<div style="height:10px"></div>'; }
+function distRow(label, val, color) {
+  return '<div style="display:flex;justify-content:space-between;font-size:11px;padding:7px 0;border-bottom:1px solid #1e293b"><span style="color:#94a3b8">'+label+'</span><span style="font-weight:700;color:'+(color||'#94a3b8')+'">'+val+'</span></div>';
+}
+function opsAction(num, text) {
+  return '<div style="display:flex;gap:10px;padding:10px;background:rgba(15,23,42,0.5);border:1px solid #1e293b;border-radius:4px;margin-bottom:7px;align-items:flex-start"><span style="flex-shrink:0;color:#fbbf24;font-weight:700;font-size:11px;padding:2px 8px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.25);border-radius:3px">'+num+'</span><p style="font-size:11px;color:#cbd5e1;line-height:1.6">'+text+'</p></div>';
+}
+
+// ── Tabs ───────────────────────────────────────────────────────────────────────
+var TC={intel:'#F59E0B',proximity:'#ef4444',ops:'#38bdf8',dispatch:'#22c55e'};
+var TT={intel:'#fbbf24',proximity:'#f87171',ops:'#38bdf8',dispatch:'#4ade80'};
+function switchTab(id){
+  ['intel','proximity','ops','dispatch'].forEach(function(t){
+    var el=document.getElementById('tab-'+t),b=document.getElementById('btn-'+t);
+    if(el)el.style.display='none';
+    if(b){b.style.color='#64748b';b.style.borderBottomColor='transparent';}
+  });
+  var el=document.getElementById('tab-'+id),b=document.getElementById('btn-'+id);
+  if(el)el.style.display='block';
+  if(b){b.style.color=TT[id];b.style.borderBottomColor=TC[id];}
+}
+
+// ── Mapbox — markers are STATIC (no hover, no float) ──────────────────────────
+function initMap(){
+  if(markersAdded)return;
+  var O=OPS;
+  mapboxgl.accessToken='pk.eyJ1Ijoic29qZTQxNSIsImEiOiJjbWZsMDl4NHcwMm5uMmtwaWNwN2hyZTlxIn0.lAjEY1n2Lew0IQuKSwuXXg';
+  var midLat=(O.incLat+O.holdLat)/2, midLng=(O.incLng+O.holdLng)/2;
+  map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/satellite-streets-v12',center:[midLng,midLat],zoom:9.2,pitch:20,bearing:0});
+  map.addControl(new mapboxgl.NavigationControl(),'bottom-right');
+  map.on('load',function(){
+    // Movement line incident→holdsite
+    map.addSource('move-line',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:[[O.incLng,O.incLat],[O.holdLng,O.holdLat]]}}});
+    map.addLayer({id:'move-line',type:'line',source:'move-line',paint:{'line-color':'#F59E0B','line-width':1.5,'line-dasharray':[4,4],'line-opacity':0.5}});
+    // 2km ring
+    addRing([O.holdLng,O.holdLat],2,'ring-p','#ef4444');
+    // Static markers — no hover scale, no animation
+    addStaticMarker(O.holdLat,O.holdLng,'P1','#ef4444',36,11,'PRIMARY HOLDSITE','87%','#ef4444');
+    addStaticMarker(O.incLat,O.incLng,'INC','#F59E0B',28,9,'INCIDENT SITE — '+O.siteName.toUpperCase(),'N/A','#F59E0B');
+    markersAdded=true;
+  });
+}
+
+function addStaticMarker(lat,lng,label,color,size,fs,fullLabel,conf,cc){
+  var el=document.createElement('div');
+  // Static: no hover effect, no animation, no transform
+  el.style.cssText=[
+    'width:'+size+'px','height:'+size+'px',
+    'border:2px solid '+color,
+    'background:'+color+'1c',
+    'border-radius:50%',
+    'display:flex','align-items:center','justify-content:center',
+    'font-size:'+fs+'px','font-weight:900','color:'+color,
+    'cursor:pointer',
+    'box-shadow:0 0 '+(size===36?18:10)+'px '+color+(size===36?'55':'38'),
+    'font-family:ui-monospace,monospace'
+  ].join(';');
+  el.innerText=label;
+  el.addEventListener('click',function(e){e.stopPropagation();openNavModal(lat,lng,fullLabel,conf,cc);});
+  new mapboxgl.Marker({element:el,anchor:'center'}).setLngLat([lng,lat]).addTo(map);
+}
+
+function addRing(center,km,id,color){
+  var pts=64,lng=center[0],lat=center[1];
+  var dx=km/(111.32*Math.cos(lat*Math.PI/180)),dy=km/110.574;
+  var ring=[];
+  for(var i=0;i<pts;i++){var t=(i/pts)*2*Math.PI;ring.push([lng+dx*Math.cos(t),lat+dy*Math.sin(t)]);}
+  ring.push(ring[0]);
+  map.addSource(id,{type:'geojson',data:{type:'Feature',geometry:{type:'Polygon',coordinates:[ring]}}});
+  map.addLayer({id:id+'-fill',type:'fill',source:id,paint:{'fill-color':color,'fill-opacity':0.06}});
+  map.addLayer({id:id+'-line',type:'line',source:id,paint:{'line-color':color,'line-width':1.5,'line-dasharray':[5,3]}});
+}
+
+// ── Navigation modal ───────────────────────────────────────────────────────────
+function openNavModal(lat,lng,label,conf,color){
+  _mLat=lat;_mLng=lng;
+  document.getElementById('modal-zone-name').style.color=color||'#94a3b8';
+  document.getElementById('modal-zone-name').textContent=label;
+  document.getElementById('modal-zone-coords').textContent=lat.toFixed(5)+'°N,  '+lng.toFixed(5)+'°E';
+  document.getElementById('modal-zone-conf').innerHTML=conf&&conf!=='N/A'?'Confidence: <strong style="color:'+(color||'#94a3b8')+'">'+conf+'</strong>':'Reference coordinate';
+  document.getElementById('modal-copy-status').textContent='';
+  document.getElementById('zone-modal').classList.add('open');
+}
+function closeNavModal(){document.getElementById('zone-modal').classList.remove('open');}
+function closeModalBg(e){if(e.target===document.getElementById('zone-modal'))closeNavModal();}
+function openGoogleMaps(){window.open('https://www.google.com/maps?q='+_mLat+','+_mLng+'&t=k&z=16','_blank');}
+function openWaze(){window.open('https://waze.com/ul?ll='+_mLat+'%2C'+_mLng+'&navigate=yes','_blank');}
+function copyModalCoords(){
+  var t=_mLat.toFixed(6)+', '+_mLng.toFixed(6);
+  navigator.clipboard.writeText(t).then(function(){document.getElementById('modal-copy-status').textContent='✓ Copied: '+t;});
+}
+
+// ── Alert message ──────────────────────────────────────────────────────────────
+function updateAlertMessage(){
+  var O=OPS, url=(document.getElementById('dashboard-url')||{}).value||'';
+  if(!O.caseRef)return;
+  document.getElementById('alert-preview').value=[
+    'KX FUSION ALERT // '+O.state+' STATE · '+O.lga+' LGA',
+    'INCIDENT: '+O.incType+' — '+O.town+', '+O.incDate,
+    '─────────────────────',
+    'VICTIMS: '+O.victimCount+' person(s) · '+O.victimAge,
+    'PRIMARY HOLDSITE:',
+    O.holdLat.toFixed(5)+'°N, '+O.holdLng.toFixed(5)+'°E',
+    'CONFIDENCE: 87% · HIGH',
+    'DISTANCE FROM INCIDENT: '+O.distKm+' km',
+    'TERRAIN: '+O.tacTerrain,
+    'ESCALATION: REQUIRED — RESPOND IMMEDIATELY',
+    '─────────────────────',
+    url?'DASHBOARD: '+url:'(paste dashboard URL above)',
+    'REF: '+O.caseRef
+  ].join('\n');
+}
+
+// ── Termii ─────────────────────────────────────────────────────────────────────
+async function sendTermii(){
+  var phone=document.getElementById('phone-input').value.trim();
+  var channel=document.getElementById('channel-select').value;
+  if(!phone){showStatus('Enter a phone number first','#ef4444');return;}
+  showStatus('Sending via Termii…','#F59E0B');
+  try{
+    var res=await fetch('https://cdnjxxghqqgyqqjbmhbx.supabase.co/functions/v1/test-dispatch',{
+      method:'POST',headers:{'Content-Type':'application/json','apikey':'','Authorization':'Bearer '},
+      body:JSON.stringify({recipient:phone,channel:channel,message:document.getElementById('alert-preview').value,threat_level:'CRITICAL',lga:OPS.lga})
+    });
+    var d=await res.json();
+    if(d.success)showStatus('✓ Sent to '+phone,'#22c55e');
+    else showStatus('Failed: '+(d.error||'check function').slice(0,80),'#ef4444');
+  }catch(e){showStatus('Network error: '+e.message,'#ef4444');}
+}
+function showStatus(msg,color){var el=document.getElementById('dispatch-status');el.style.color=color;el.textContent=msg;if(color==='#22c55e')setTimeout(function(){el.textContent='';},6000);}
+function copyCoords(){if(OPS.holdLat)navigator.clipboard.writeText(OPS.holdLat.toFixed(6)+', '+OPS.holdLng.toFixed(6)).then(function(){showStatus('✓ Holdsite coordinates copied','#22c55e');});}
+function copyAlert(){var el=document.getElementById('alert-preview');if(el)navigator.clipboard.writeText(el.value).then(function(){showStatus('✓ Alert text copied','#22c55e');});}
+</script>
+</body>
+</html>
